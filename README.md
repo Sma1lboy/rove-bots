@@ -44,7 +44,8 @@ review-desk/
   "avatar": "avatar.png",
   "soul": "# Who I am\n\n...\n\n## What I am for\n\n...",
   "routines": [
-    { "name": "Weekly check", "schedule": "0 9 * * 1", "prompt": "What to do on each run.", "precheck": "test -s \"$HOME/some-file\"" }
+    { "name": "Weekly check", "schedule": "0 9 * * 1", "prompt": "What to do on each run.", "precheck": "grep -q . repos.txt" },
+    { "name": "Review requests", "events": ["pr_review_requested"], "prompt": "A PR asks for my review." }
   ],
   "requires": { "connectors": ["github"], "mods": ["issues"], "cli": ["gh"] }
 }
@@ -56,18 +57,22 @@ review-desk/
 | `name` | Up to 80 characters. |
 | `description` | Required, up to 300 characters. Shown on rove.run/bots. |
 | `soul` | The whole `SOUL.md`, up to 8,000 characters: a `# ` title, then `## ` sections. The usual sections are Who I am, What I am for, How I talk, Boundaries. Use `prompt` instead if you only want to fill in "What I am for". |
-| `routines` | Up to 5. Each is `{ name, schedule, prompt, precheck? }` with a five-field cron `schedule`; Rove creates it as `<bot name>: <name>` and delivers `prompt` into the bot's chat. A `precheck` that exits non-zero skips the run without calling a model. |
+| `routines` | Up to 5. Each is `{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }` with a five-field cron `schedule`, a list of `events`, or both. Rove creates it as `<bot name>: <name>` and delivers `prompt` into the bot's chat. A `precheck` that exits non-zero skips the run without calling a model; `fireOn` (`pass`, `change`, `recover`, `break`) needs a `precheck`. |
 | `requires` | `connectors` (`github`, `lark`, `weixin`), `mods` (mod ids) and `cli` (commands on `PATH`). Install stops and says what to set up if one is missing. |
 | `avatar` | A path next to `rove-bot.json` (`.png`, `.svg`, `.jpg`, `.webp`) or an `https` URL. Square, transparent background. |
 | `by` | Optional. Defaults to the repository owner. |
 
 The full rules are in the [Bots docs](https://docs.rove.run/rove/bots) and in `readBot` in Rove's `scripts/scan-mods.mjs`.
 
-### What a package cannot say yet
+### Routines, events and the bot's folder
 
-- **Event triggers.** Package routines are cron only. A bot that should wake on a GitHub event (`pr_review_requested`, `issue_opened`, a new tag) says in its `SOUL.md` to create that routine itself the first time it runs, with `rove api routine-create --event … --target-task "$ROVE_TASK_ID" --target-tab tab-1`. Review Desk, Issue Triage and Release Scribe do this.
-- **`--precheck-fire-on`.** To fire only when something changed, compare with `$ROVE_PRECHECK_PREV_STDOUT` inside the precheck and print the new state. Service Watch does this.
-- **The bot's home path.** A precheck runs in the routine's own folder, not the bot's. Bots here keep their settings in `~/.rove/bots/<id>/` and the precheck reads `"${ROVE_HOME_DIR:-$HOME}/.rove/bots/<id>/…"`, so install them without `--id`.
+- **Prechecks run in the bot's home**, `~/.rove/bots/<id>/`, also named by `$ROVE_ROUTINE_DIR`. Keep a bot's settings there (`repos.txt`, `watch.txt`) and refer to them by relative path, so it works under any `--id`.
+- **Account-wide events work as they are.** `pr_review_requested` and `ci_failed` are polled across your GitHub account through `gh`, so `"events": ["pr_review_requested"]` is all Review Desk needs.
+- **Events about one repo cannot go in a package.** `issue_opened`, and `webhook` with an `eventFilter.name` such as `create` for tags, are only polled for a routine with a repo, and a package cannot name one; without it they only fire on a real webhook POST to a public Rove address. The bots here use a scheduled precheck with `"fireOn": "change"` instead, which costs no model call until something changed:
+  - Issue Triage lists the newest issues on every repo your account owns (and any owner named in `owners.txt`) with `gh search issues`.
+  - Release Scribe reads the latest tag of each checkout in `repos.txt`.
+  - If you would rather fire on the event itself, add a routine for that one repo after installing: `rove api routine-create --repo <path> --event issue_opened --target-task <bot task id> --target-tab tab-1 --prompt "…"`. A release script can also call `rove api routine-emit --repo . --event release.cut`, which a package routine with `"events": ["local"], "eventFilter": { "name": "release.cut" }` receives.
+- **With `fireOn: change` the first check counts as a change**, so the bot runs once after install. Say in its `SOUL.md` that the first run only records what is there.
 
 ## Check a package
 

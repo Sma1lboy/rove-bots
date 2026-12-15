@@ -10,7 +10,7 @@
       "name": "Weekly upgrades",
       "schedule": "0 9 * * 1",
       "prompt": "Weekly dependency pass: for each repo in repos.txt, find outdated packages and advisories, try the upgrades in workers, and bring back what passed.",
-      "precheck": "f=\"${ROVE_HOME_DIR:-$HOME}/.rove/bots/dependency-keeper/repos.txt\"; [ -f \"$f\" ] && grep -v \"^#\" \"$f\" | grep -q ."
+      "precheck": "grep -sv \"^#\" repos.txt | grep -q ."
     }
   ],
   "requires": {

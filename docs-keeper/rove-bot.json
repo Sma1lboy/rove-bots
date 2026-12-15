@@ -10,7 +10,7 @@
       "name": "Weekly docs check",
       "schedule": "0 16 * * 5",
       "prompt": "Weekly docs check: for each repo in repos.txt, compare this week's commits with what the docs say.",
-      "precheck": "f=\"${ROVE_HOME_DIR:-$HOME}/.rove/bots/docs-keeper/repos.txt\"; [ -f \"$f\" ] && grep -v \"^#\" \"$f\" | while read -r r; do [ -n \"$r\" ] && git -C \"$r\" log --since=7.days --oneline -1 2>/dev/null; done | grep -q ."
+      "precheck": "grep -sv \"^#\" repos.txt | while read -r r; do [ -n \"$r\" ] && git -C \"$r\" log --since=7.days --oneline -1 2>/dev/null; done | grep -q ."
     }
   ],
   "requires": {
